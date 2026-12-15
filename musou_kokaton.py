@@ -72,6 +72,10 @@ class Bird(pg.sprite.Sprite):
         self.rect = self.image.get_rect()
         self.rect.center = xy
         self.speed = 10
+        #追加機能4　stateとhyper_lifeを初期化
+        self.state = "normal"  # 通常状態or無敵状態
+        self.hyper_life = 0  # 無敵時間の残りフレーム
+
 
     def change_img(self, num: int, screen: pg.Surface):
         """
@@ -99,6 +103,13 @@ class Bird(pg.sprite.Sprite):
         if not (sum_mv[0] == 0 and sum_mv[1] == 0):
             self.dire = tuple(sum_mv)
             self.image = self.imgs[self.dire]
+        #追加機能4：無敵状態のときの処理
+        if self.state == "hyper":  # 無敵状態のとき
+            self.image = pg.transform.laplacian(self.image)  # 画像をラプラシアンフィルタで変換
+            self.hyper_life -= 1
+            if self.hyper_life <= 0:
+                self.state = "normal"  # 無敵状態を解除
+
         screen.blit(self.image, self.rect)
 
 
@@ -258,6 +269,12 @@ def main():
     clock = pg.time.Clock()
     while True:
         key_lst = pg.key.get_pressed()
+        #追加機能4：無敵状態にする条件
+        if key_lst[pg.K_RSHIFT] and score.value >= 100 and bird.state == "normal":
+            bird.state = "hyper" # 無敵状態にする
+            bird.hyper_life = 500 # 無敵時間500フレーム
+            score.value -= 100   #スコアを-100する
+
         for event in pg.event.get():
             if event.type == pg.QUIT:
                 return 0
@@ -283,11 +300,17 @@ def main():
             score.value += 1  # 1点アップ
 
         for bomb in pg.sprite.spritecollide(bird, bombs, True):  # こうかとんと衝突した爆弾リスト
-            bird.change_img(8, screen)  # こうかとん悲しみエフェクト
-            score.update(screen)
-            pg.display.update()
-            time.sleep(2)
-            return
+        #追加機能4:無敵状態のときに爆発処理とスコア加算
+            if bird.state == "hyper":  # 無敵状態のとき
+                exps.add(Explosion(bomb, 50))  # 爆発エフェクト
+                score.value += 1  # 1点アップ
+            else:
+                #追加機能4:通常時のゲームオーバー処理
+                bird.change_img(8, screen)
+                score.update(screen)
+                pg.display.update()
+                time.sleep(2)
+                return
 
         bird.update(key_lst, screen)
         beams.update()
