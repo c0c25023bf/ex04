@@ -136,6 +136,7 @@ class Bomb(pg.sprite.Sprite):
         self.rect.centerx = emy.rect.centerx
         self.rect.centery = emy.rect.centery + emy.rect.height // 2
         self.speed = 6
+        self.state = "active" # 爆弾の状態を追加
 
     def update(self):
         """
@@ -343,6 +344,33 @@ class Gravity(pg.sprite.Sprite):
         self.life -= 1
         if self.life < 0:
             self.kill()
+class EMP:#機能3電磁パルスEMPクラス追加
+    """
+    電磁パルス（EMP）に関するクラス
+    発動時に存在する敵機と爆弾を無効化する
+    """
+    def __init__(self, emys: pg.sprite.Group, bombs: pg.sprite.Group, screen: pg.Surface):
+        """
+        電磁パルスを発動し，敵機と爆弾を無効化する
+        引数1 emys：Enemyインスタンスのグループ
+        引数2 bombs：Bombインスタンスのグループ
+        引数3 screen：画面Surface
+        """
+        for emy in emys:
+            emy.interval = math.inf  # 爆弾を投下できなくする
+            emy.image = pg.transform.laplacian(emy.image)  # ラプラシアンフィルタを掛ける
+
+        for bomb in bombs:
+            bomb.speed /= 2  # 移動速度を半減する
+            bomb.state = "inactive"  # 状態を無効化（inactive）にする
+
+        # 画面全体に半透明の黄色い矩形を0.05秒表示する
+        img = pg.Surface((WIDTH, HEIGHT))
+        pg.draw.rect(img, (255, 255, 0), (0, 0, WIDTH, HEIGHT))
+        img.set_alpha(128)
+        screen.blit(img, [0, 0])
+        pg.display.update()
+        time.sleep(0.05)
 
 
 def main():
@@ -375,6 +403,11 @@ def main():
                 if event.key == pg.K_RETURN and score.value > 200:
                     score.value -= 200  # 消費スコア
                     gravities.add(Gravity (400))
+           
+                if event.key == pg.K_e:
+                    if score.value > 20:
+                        EMP(emys, bombs, screen)
+                        score.value -= 20
         screen.blit(bg_img, [0, 0])
 
         if tmr % 200 == 0:  # 200フレームに1回，敵機を出現させる
@@ -404,6 +437,8 @@ def main():
         for emy in pg.sprite.groupcollide(emys, gravities, True, False).keys():
             exps.add(Explosion(emy, 100))  # 爆発エフェクト
         for bomb in pg.sprite.spritecollide(bird, bombs, True):  # こうかとんと衝突した爆弾リスト
+            if bomb.state == "inactive":
+                continue
             life.num -= 1
             if life.num <= 0:
                 bird.change_img(8, screen)  # こうかとん悲しみエフェクト
