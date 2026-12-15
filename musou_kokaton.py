@@ -320,6 +320,31 @@ class Life:
                 (WIDTH-50-(i+1)*50, HEIGHT-70)
             )
 
+class Gravity(pg.sprite.Sprite):
+    """
+    画面全体を覆う重力に関するクラス
+    """
+    def __init__(self, life: int):
+        """
+        重力場Surfaceを生成する
+        引数life:発生時間(フレーム数)
+        """
+        super().__init__()
+        self.image = pg.Surface((WIDTH, HEIGHT))
+        pg.draw.rect(self.image, (0, 0, 0), (0, 0, WIDTH, HEIGHT))
+        self.image.set_alpha(128)  # 半透明になる
+        self.rect = self.image.get_rect()
+        self.life = life
+
+    def update(self):
+        """
+        発生時間を1減産し、0未満になったらkillする
+        """
+        self.life -= 1
+        if self.life < 0:
+            self.kill()
+
+
 def main():
     pg.display.set_caption("真！こうかとん無双")
     screen = pg.display.set_mode((WIDTH, HEIGHT))
@@ -332,6 +357,7 @@ def main():
     beams = pg.sprite.Group()
     exps = pg.sprite.Group()
     emys = pg.sprite.Group()
+    gravities = pg.sprite.Group()
 
     tmr = 0
     clock = pg.time.Clock()
@@ -340,11 +366,15 @@ def main():
         for event in pg.event.get():
             if event.type == pg.QUIT:
                 return 0
-            if event.type == pg.KEYDOWN and event.key == pg.K_SPACE:
-                if key_lst[pg.K_LSHIFT]:  # 左Shift + スペース
+            if event.type == pg.KEYDOWN:
+                if  event.key == pg.K_SPACE and key_lst[pg.K_LSHIFT]:  # 左Shift + スペース
                     beams.add(NeoBeam(bird, 3, 30).gen_beams())  # リストごと追加
                 else:
                     beams.add(Beam(bird))
+                
+                if event.key == pg.K_RETURN and score.value > 200:
+                    score.value -= 200  # 消費スコア
+                    gravities.add(Gravity (400))
         screen.blit(bg_img, [0, 0])
 
         if tmr % 200 == 0:  # 200フレームに1回，敵機を出現させる
@@ -368,6 +398,11 @@ def main():
             exps.add(Explosion(bomb, 50))  # 爆発エフェクト
             score.value += 1  # 1点アップ
 
+        for bomb in pg.sprite.groupcollide(bombs, gravities, True, False).keys():
+            exps.add(Explosion(bomb, 50))  # 爆発エフェクト
+
+        for emy in pg.sprite.groupcollide(emys, gravities, True, False).keys():
+            exps.add(Explosion(emy, 100))  # 爆発エフェクト
         for bomb in pg.sprite.spritecollide(bird, bombs, True):  # こうかとんと衝突した爆弾リスト
             life.num -= 1
             if life.num <= 0:
@@ -387,6 +422,8 @@ def main():
         bombs.draw(screen)
         exps.update()
         exps.draw(screen)
+        gravities.update()
+        gravities.draw(screen)
         score.update(screen)
         life.update(screen)
         pg.display.update()
